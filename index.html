@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cellipse cx='7' cy='8' rx='5' ry='3' fill='%235fd6cf'/%3E%3Cpath d='M11 8l4-3v6z' fill='%235fd6cf'/%3E%3C/svg%3E" />
+    <title>Bể Thủy Sinh</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      // If the game code fails to load at all (e.g. a long-running dev server serving a stale
+      // file), say so instead of leaving a blank white page.
+      window.addEventListener('error', function (ev) {
+        var root = document.getElementById('root');
+        if (!root || root.childElementCount) return;
+        root.innerHTML =
+          '<div class="error-screen" style="color:#e8f4f6;font-family:system-ui;padding:32px"><h1>Game không tải được</h1>' +
+          '<p>Thử tắt server (Ctrl+C) rồi chạy lại <code>npm run dev</code>, sau đó tải lại trang. Save vẫn còn trong trình duyệt.</p><pre></pre></div>';
+        root.querySelector('pre').textContent = String(ev.message);
+      });
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
