@@ -3,7 +3,7 @@
  * tank, a bigger tank size or a piece of equipment. Pure data + helpers.
  */
 import { FREE_SPECIES, SPECIES, type SpeciesId } from './species';
-import type { EquipKind } from './state';
+import type { BuyerKind, EquipKind, StaffKind } from './state';
 
 export const MAX_LEVEL = 60;
 export const MAX_TANKS = 8;
@@ -44,7 +44,9 @@ export type Reward =
   | { kind: 'species'; id: SpeciesId }
   | { kind: 'tanks'; count: number }
   | { kind: 'size'; litres: number }
-  | { kind: 'equip'; id: EquipKind };
+  | { kind: 'equip'; id: EquipKind }
+  | { kind: 'buyer'; id: BuyerKind }
+  | { kind: 'staff'; id: StaffKind };
 
 /** Level at which you may own 2, 3, ... 8 tanks. */
 const TANK_LEVELS = [5, 10, 17, 25, 33, 42, 52];
@@ -58,14 +60,27 @@ const EQUIP_LEVELS: [number, EquipKind][] = [
   [23, 'suoi'],
   [30, 'led'],
 ];
-/** Kept for features still to come: breeding lab (12), fish buyers, staff. */
-export const RESERVED = [6, 9, 12, 15, 19, 22, 24, 27, 32, 35, 40, 45];
+const BUYER_LEVELS: [number, BuyerKind][] = [
+  [6, 'tiem'],
+  [15, 'quay'],
+  [24, 'suu-tam'],
+  [35, 'xuat-khau'],
+];
+const STAFF_LEVELS: [number, StaffKind][] = [
+  [9, 'cham-be'],
+  [19, 'ban-hang'],
+  [27, 'thu-y'],
+];
+/** Kept for features still to come: the breeding lab and its genes. */
+export const RESERVED = [12, 22, 32, 40, 45];
 
 function buildTable(): Reward[][] {
   const table: Reward[][] = Array.from({ length: MAX_LEVEL + 1 }, () => []);
   TANK_LEVELS.forEach((l, i) => table[l].push({ kind: 'tanks', count: i + 2 }));
   SIZE_LEVELS.forEach((l, i) => table[l].push({ kind: 'size', litres: TANK_SIZES[i + 1] }));
   for (const [l, id] of EQUIP_LEVELS) table[l].push({ kind: 'equip', id });
+  for (const [l, id] of BUYER_LEVELS) table[l].push({ kind: 'buyer', id });
+  for (const [l, id] of STAFF_LEVELS) table[l].push({ kind: 'staff', id });
 
   // species in order of their old unlock price, spread over the remaining levels up to 60
   const locked = (Object.keys(SPECIES) as SpeciesId[])
@@ -95,3 +110,5 @@ export function maxLitresAt(level: number): number {
 }
 
 export const equipLevel = (id: EquipKind) => EQUIP_LEVELS.find(([, e]) => e === id)![0];
+export const buyerLevel = (id: BuyerKind) => (id === 'cho' ? 1 : BUYER_LEVELS.find(([, b]) => b === id)![0]);
+export const staffLevel = (id: StaffKind) => STAFF_LEVELS.find(([, s]) => s === id)![0];

@@ -202,7 +202,8 @@ describe('save v1 → latest', () => {
     };
     const w = importSave(JSON.stringify(v1));
     const s = view(w);
-    expect(w.version).toBe(4); // v1 -> v2 -> v3 -> v4
+    expect(w.version).toBe(5); // v1 -> ... -> v5
+    expect(w.market.rep).toBe(0);
     expect(w.tanks).toHaveLength(1);
     expect(w.level).toBe(1);
     expect(w.xp).toBe(0);

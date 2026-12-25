@@ -1,5 +1,6 @@
 import { EQUIP_KINDS } from './equipment';
 import { MAX_TANKS } from './levels';
+import { newMarket } from './market';
 import { FREE_SPECIES, SPECIES } from './species';
 import { SAVE_VERSION, type World } from './state';
 
@@ -40,6 +41,24 @@ export function importSave(json: string): World {
     throw new Error('Save thiếu trường hoặc sai kiểu.');
   }
   for (const room of d.tanks as Record<string, unknown>[]) checkRoom(room);
+  const m = d.market as Record<string, unknown> | undefined;
+  if (
+    !m ||
+    !isNum(m.rep) ||
+    !isNum(m.seed) ||
+    !isNum(m.contractDay) ||
+    !isNum(m.wageDust) ||
+    !Array.isArray(m.stall) ||
+    !Array.isArray(m.staff) ||
+    !Array.isArray(m.shopToday) ||
+    !Array.isArray(m.collectorToday)
+  ) {
+    throw new Error('Save thiếu dữ liệu buôn bán.');
+  }
+  for (const item of m.stall as Record<string, unknown>[]) {
+    if (!isNum(item.price) || !isNum(item.from)) throw new Error('Save thiếu dữ liệu buôn bán.');
+    checkFish(item.fish as Record<string, unknown>);
+  }
   return d as unknown as World;
 }
 
@@ -65,22 +84,25 @@ function checkRoom(room: Record<string, unknown>) {
   ) {
     throw new Error('Save thiếu trường hoặc sai kiểu.');
   }
-  for (const f of room.fish as Record<string, unknown>[]) {
-    if (
-      typeof f.id !== 'string' ||
-      typeof f.species !== 'string' ||
-      !(f.species in SPECIES) ||
-      !isNum(f.growth) ||
-      !isNum(f.fullness) ||
-      !isNum(f.health) ||
-      !isNum(f.bornAt) ||
-      (f.grade !== undefined && f.grade !== 0 && f.grade !== 1 && f.grade !== 2) ||
-      (f.pearl !== undefined && !isNum(f.pearl)) ||
-      (f.sick !== undefined && typeof f.sick !== 'boolean') ||
-      (f.mutation !== undefined && !MUTATIONS.includes(f.mutation as string))
-    ) {
-      throw new Error('Dữ liệu cá không hợp lệ.');
-    }
+  for (const f of room.fish as Record<string, unknown>[]) checkFish(f);
+}
+
+function checkFish(f: Record<string, unknown>) {
+  if (
+    !f ||
+    typeof f.id !== 'string' ||
+    typeof f.species !== 'string' ||
+    !(f.species in SPECIES) ||
+    !isNum(f.growth) ||
+    !isNum(f.fullness) ||
+    !isNum(f.health) ||
+    !isNum(f.bornAt) ||
+    (f.grade !== undefined && f.grade !== 0 && f.grade !== 1 && f.grade !== 2) ||
+    (f.pearl !== undefined && !isNum(f.pearl)) ||
+    (f.sick !== undefined && typeof f.sick !== 'boolean') ||
+    (f.mutation !== undefined && !MUTATIONS.includes(f.mutation as string))
+  ) {
+    throw new Error('Dữ liệu cá không hợp lệ.');
   }
 }
 
@@ -110,6 +132,10 @@ function migrate(d: Record<string, unknown>): Record<string, unknown> {
     // v4: several tanks, experience and levels (species bought earlier stay unlocked)
     const { tank, fish, decor, ...rest } = d;
     d = { ...rest, version: 4, xp: 0, level: 1, tanks: [{ tank, fish, decor }], active: 0 };
+  }
+  if (d.version === 4) {
+    // v5: fish trade (buyers, reputation, stall, staff)
+    d = { ...d, version: 5, market: newMarket(isNum(d.rngSeed) ? d.rngSeed : 1) };
   }
   return d;
 }

@@ -1,6 +1,6 @@
 import { FREE_SPECIES, type SpeciesId } from './species';
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 /** Equipment that can be installed in a tank (unlocked by level, bought per tank). */
 export type EquipKind = 'loc' | 'suc-khi' | 'cho-an' | 'uv' | 'suoi' | 'led';
@@ -94,8 +94,47 @@ export interface TankRoom {
  */
 export interface GameState extends Wallet, TankRoom {}
 
+/** Where fish can be sold. Only the market is open from the start. */
+export type BuyerKind = 'cho' | 'tiem' | 'quay' | 'suu-tam' | 'xuat-khau';
+export type StaffKind = 'cham-be' | 'ban-hang' | 'thu-y';
+
+/** A fish put up for sale at the player's own stall, at a price the player chose. */
+export interface StallItem {
+  fish: Fish;
+  price: number;
+  /** Tank it came from (it goes back there if taken off the stall). */
+  from: number;
+}
+
+/** An export order: deliver `count` grown, healthy fish of one species before `due`. */
+export interface Contract {
+  species: SpeciesId;
+  count: number;
+  delivered: number;
+  reward: number;
+  due: number;
+}
+
+export interface Market {
+  /** Reputation 0..100: better prices and more customers. */
+  rep: number;
+  /** Seed for the daily price swings (fixed per save). */
+  seed: number;
+  stall: StallItem[];
+  contract?: Contract;
+  /** Sim day of the last export order offered, so a new one comes at most once a day. */
+  contractDay: number;
+  /** Fish bought today by the pet shop / the collector: [day, count]. */
+  shopToday: [number, number];
+  collectorToday: [number, number];
+  staff: StaffKind[];
+  /** Wages owed but not yet paid (fractions of a coin). */
+  wageDust: number;
+}
+
 /** The saved game: shared wallet, experience and up to 8 tanks. */
 export interface World extends Wallet {
+  market: Market;
   xp: number;
   /** Last level whose rewards were handed out. */
   level: number;

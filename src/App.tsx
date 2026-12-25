@@ -8,6 +8,7 @@ import { eatPellet, peckLeftover, pinchFor, settlePellet, sprinkle } from './sim
 import { harvestPearl, isMussel, PEARL_NAME, pearlReady } from './sim/pearls';
 import { ALGAE_SLOW_AT, buyDecor, DECOR, DECOR_SLOTS, scrubGlass, scrubReadyAt, trimMoss } from './sim/algae';
 import {
+  buyerLevel,
   equipLevel,
   LEVEL_REWARDS,
   levelOf,
@@ -18,6 +19,7 @@ import {
   NEW_TANK_PRICE,
   SIZE_PRICE,
   speciesLevel,
+  staffLevel,
   XP_CARE,
   xpForLevel,
   xpToNext,
@@ -25,10 +27,29 @@ import {
 } from './sim/levels';
 import { RULES } from './sim/rules';
 import { exportSave, importSave } from './sim/save';
-import { buyFish, buyFood, capacityUsed, sellFish, sizeCm, stageOf, vacuum, vacuumReadyAt, waterChange, type ActionResult } from './sim/sim';
+import { buyFish, buyFood, capacityUsed, sizeCm, stageOf, vacuum, vacuumReadyAt, waterChange, type ActionResult } from './sim/sim';
 import { SPECIES, type SpeciesId } from './sim/species';
 import { starterGame } from './sim/starter';
-import type { DecorKind, Fish, GameState, Grade, Mutation, World } from './sim/state';
+import {
+  BUYER_KINDS,
+  BUYERS,
+  buyerOpen,
+  dayOf,
+  deliver,
+  fire,
+  hire,
+  listOnStall,
+  offer,
+  priceFactor,
+  STAFF,
+  STAFF_KINDS,
+  STALL_SLOTS,
+  stallChancePerHour,
+  stallFair,
+  sellTo,
+  unlist,
+} from './sim/market';
+import type { BuyerKind, DecorKind, Fish, GameState, Grade, Mutation, World } from './sim/state';
 import {
   actOn,
   applyLevelUps,
@@ -81,8 +102,27 @@ function rewardText(r: Reward): string {
       return `Bể ${r.litres} L`;
     case 'equip':
       return EQUIP[r.id].name;
+    case 'buyer':
+      return BUYERS[r.id].name;
+    case 'staff':
+      return STAFF[r.id].name;
   }
 }
+
+/** Today's price trend for a species compared with yesterday. */
+function Trend({ w, f }: { w: World; f: Fish }) {
+  const d = dayOf(w.lastTick);
+  const today = priceFactor(w.market, f.species, d);
+  const diff = today - priceFactor(w.market, f.species, d - 1);
+  const pct = Math.round((today - 1) * 100);
+  return (
+    <span className={diff > 0.02 ? 'trend up' : diff < -0.02 ? 'trend down' : 'trend'}>
+      {diff > 0.02 ? '▲' : diff < -0.02 ? '▼' : '•'} {pct > 0 ? `+${pct}` : pct}%
+    </span>
+  );
+}
+
+const hoursLeft = (until: number, now: number) => Math.max(0, Math.ceil((until - now) / 3_600_000));
 
 export function App() {
   const [world, setWorld] = useState<World | null>(null);
@@ -90,6 +130,9 @@ export function App() {
   const [panel, setPanel] = useState<Panel>(null);
   const [feedMode, setFeedMode] = useState(false);
   const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null);
+  const [buyer, setBuyer] = useState<BuyerKind>('cho');
+  const [ask, setAsk] = useState<Record<string, string>>({});
+  const prevWorld = useRef<World | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const knownIds = useRef(new Set<string>());
   const lastLevel = useRef(0);
@@ -151,6 +194,19 @@ export function App() {
   useEffect(() => {
     if (!world) return;
     saveGame(world).catch((e) => setMsg(`Lỗi lưu: ${e.message}`));
+    const prev = prevWorld.current;
+    prevWorld.current = world;
+    if (prev) {
+      const inTanks = new Set(allFish(world).map((f) => f.id));
+      const onStall = new Set(world.market.stall.map((s) => s.fish.id));
+      const sold = prev.market.stall.filter((s) => !onStall.has(s.fish.id) && !inTanks.has(s.fish.id));
+      if (sold.length) setMsg(`Quầy vừa bán ${sold.length} con: +${sold.reduce((a, s) => a + s.price, 0)} xu.`);
+      if (prev.market.staff.length && !world.market.staff.length && prev.market.wageDust > 0 && world.market.wageDust === 0)
+        setMsg('Không đủ tiền trả lương, nhân viên đã nghỉ việc.');
+      if (prev.market.contract && !world.market.contract && world.market.rep < prev.market.rep)
+        setMsg('Hợp đồng xuất khẩu quá hạn: mất uy tín.');
+      if (!prev.market.contract && world.market.contract) setMsg('Có hợp đồng xuất khẩu mới!');
+    }
     // level-ups beat every other announcement
     if (world.level > lastLevel.current) {
       const got = rewardsBetween(lastLevel.current, world.level).map(rewardText);
@@ -320,6 +376,11 @@ export function App() {
         <span className="chip">
           <CoinIcon /> {world.coins}
         </span>
+        {world.level >= buyerLevel('tiem') && (
+          <span className="chip" title="Uy tín: giá tốt hơn và nhiều khách hơn">
+            Uy tín {Math.floor(world.market.rep)}
+          </span>
+        )}
         <span className="chip level" title={lvl >= MAX_LEVEL ? 'Cấp tối đa' : `${xpInto}/${xpToNext(lvl)} EXP`}>
           Cấp {lvl}
           <span className="xp">
@@ -542,55 +603,145 @@ export function App() {
       )}
 
       {panel === 'sell' && (
-        <div className="panel">
-          <h2>Bán cá <span className="muted">· {tankName(world.active)}</span></h2>
-          {state.fish.length === 0 && <p className="muted">Bể trống.</p>}
-          <p className="muted small-note">Cá bột bán 30% giá, cá con 60%, trưởng thành đủ giá. Cá bệnh bán nửa giá.</p>
-          <ul className="sell">
-            {[...state.fish]
-              .sort((a, b) => sellPrice(b) - sellPrice(a))
-              .map((f) => {
-                const sp = SPECIES[f.species];
-                return (
-                  <li key={f.id}>
-                    <img
-                      src={thumbnail(f.species, f.tailColour)}
-                      style={f.mutation ? { filter: MUTATION_CSS[f.mutation] } : undefined}
-                      alt=""
-                    />
-                    <span>
-                      <FishName f={f} />
-                      <small>
-                        {STAGE_NAME[stageOf(f)]} · {(f.growth * 100).toFixed(0)}%
-                        {stageOf(f) !== 'adult' && ` · lớn bán ${adultPrice(f)} xu`}
-                      </small>
-                    </span>
-                    {world.tanks.length > 1 && (
-                      <select
-                        value=""
-                        title="Chuyển sang bể khác"
-                        onChange={(e) => actW((w) => moveFish(w, f.id, Number(e.target.value)), `Đã chuyển ${sp.name}.`)}
-                      >
-                        <option value="" disabled>
-                          Chuyển…
-                        </option>
-                        {world.tanks.map((_, i) =>
-                          i === world.active ? null : (
-                            <option key={i} value={i}>
-                              {tankName(i)}
+        <div className="panel wide">
+          <h2>
+            Bán cá <span className="muted">· {tankName(world.active)}</span>
+          </h2>
+          <div className="buyers">
+            {BUYER_KINDS.map((b) => (
+              <button
+                key={b}
+                className={buyer === b ? 'sel' : ''}
+                disabled={!buyerOpen(world, b)}
+                title={buyerOpen(world, b) ? BUYERS[b].desc : `Mở ở cấp ${buyerLevel(b)}`}
+                onClick={() => setBuyer(b)}
+              >
+                {BUYERS[b].name}
+                {!buyerOpen(world, b) && ` 🔒${buyerLevel(b)}`}
+                {b === 'quay' && world.market.stall.length > 0 && ` (${world.market.stall.length})`}
+                {b === 'xuat-khau' && world.market.contract && ' •'}
+              </button>
+            ))}
+          </div>
+          <p className="muted small-note">{BUYERS[buyer].desc} Giá chợ đổi mỗi ngày; cá bệnh chỉ bán được nửa giá.</p>
+
+          {buyer === 'xuat-khau' ? (
+            world.market.contract ? (
+              <div className="contract">
+                <img src={thumbnail(world.market.contract.species)} alt="" />
+                <span>
+                  <b>
+                    {world.market.contract.count} con {SPECIES[world.market.contract.species].name} trưởng thành, khỏe
+                  </b>
+                  <small>
+                    Đã giao {world.market.contract.delivered}/{world.market.contract.count} · còn{' '}
+                    {hoursLeft(world.market.contract.due, world.lastTick)} giờ · thưởng {world.market.contract.reward} xu
+                  </small>
+                  <Bar value={(world.market.contract.delivered / world.market.contract.count) * 100} warn={0} />
+                </span>
+                <button
+                  onClick={() => {
+                    const r = deliver(advanceWorld(world, Date.now()));
+                    setWorld(r.world);
+                    setMsg(r.ok ? (r.done ? `Hoàn thành hợp đồng: +${r.coins} xu!` : `Đã giao ${r.sent} con.`) : r.error);
+                  }}
+                >
+                  Giao từ bể này
+                </button>
+              </div>
+            ) : (
+              <p className="muted">Chưa có đơn hàng. Mỗi ngày có tối đa một hợp đồng mới; trễ hạn sẽ mất uy tín.</p>
+            )
+          ) : (
+            <>
+              {buyer === 'quay' && (
+                <>
+                  <h3>
+                    Đang bày {world.market.stall.length}/{STALL_SLOTS}
+                  </h3>
+                  {world.market.stall.length === 0 && <p className="muted small-note">Chưa bày con nào.</p>}
+                  <ul className="sell">
+                    {world.market.stall.map((it, i) => (
+                      <li key={it.fish.id}>
+                        <img src={thumbnail(it.fish.species, it.fish.tailColour)} style={it.fish.mutation ? { filter: MUTATION_CSS[it.fish.mutation] } : undefined} alt="" />
+                        <span>
+                          <FishName f={it.fish} />
+                          <small>
+                            Giá {it.price} xu · khách thấy đáng {stallFair(world, it.fish)} xu · ~
+                            {Math.round(Math.min(100, stallChancePerHour(world, it.fish, it.price) * 100))}%/giờ
+                          </small>
+                        </span>
+                        <button onClick={() => actW((w) => unlist(w, i), 'Đã thu về bể.')}>Thu về</button>
+                      </li>
+                    ))}
+                  </ul>
+                  <h3>Cá trong bể</h3>
+                </>
+              )}
+              {state.fish.length === 0 && <p className="muted">Bể trống.</p>}
+              <ul className="sell">
+                {[...state.fish]
+                  .sort((a, b) => sellPrice(b) - sellPrice(a))
+                  .map((f) => {
+                    const sp = SPECIES[f.species];
+                    const o = buyer === 'quay' ? null : offer(world, f, buyer);
+                    const fair = stallFair(world, f);
+                    return (
+                      <li key={f.id}>
+                        <img src={thumbnail(f.species, f.tailColour)} style={f.mutation ? { filter: MUTATION_CSS[f.mutation] } : undefined} alt="" />
+                        <span>
+                          <FishName f={f} />
+                          <small>
+                            {STAGE_NAME[stageOf(f)]} · {(f.growth * 100).toFixed(0)}%
+                            {stageOf(f) !== 'adult' && ` · lớn bán ${adultPrice(f)} xu`} · <Trend w={world} f={f} />
+                          </small>
+                        </span>
+                        {world.tanks.length > 1 && (
+                          <select
+                            value=""
+                            title="Chuyển sang bể khác"
+                            onChange={(e) => actW((w) => moveFish(w, f.id, Number(e.target.value)), `Đã chuyển ${sp.name}.`)}
+                          >
+                            <option value="" disabled>
+                              Chuyển…
                             </option>
-                          ),
+                            {world.tanks.map((_, i) =>
+                              i === world.active ? null : (
+                                <option key={i} value={i}>
+                                  {tankName(i)}
+                                </option>
+                              ),
+                            )}
+                          </select>
                         )}
-                      </select>
-                    )}
-                    {pearlReady(f) && <button onClick={() => onTap(f.id)}>Thu ngọc</button>}
-                    <button onClick={() => act((s) => sellFish(s, f.id), `Đã bán ${sp.name}: +${sellPrice(f)} xu.`)}>
-                      {sellPrice(f)} xu
-                    </button>
-                  </li>
-                );
-              })}
-          </ul>
+                        {pearlReady(f) && <button onClick={() => onTap(f.id)}>Thu ngọc</button>}
+                        {buyer === 'quay' ? (
+                          <>
+                            <input
+                              className="ask"
+                              type="number"
+                              min={1}
+                              value={ask[f.id] ?? String(fair)}
+                              onChange={(e) => setAsk({ ...ask, [f.id]: e.target.value })}
+                            />
+                            <button
+                              disabled={world.market.stall.length >= STALL_SLOTS}
+                              onClick={() => actW((w) => listOnStall(w, f.id, Number(ask[f.id] ?? fair)), `Đã bày ${sp.name} lên quầy.`)}
+                            >
+                              Bày bán
+                            </button>
+                          </>
+                        ) : o && 'price' in o ? (
+                          <button onClick={() => actW((w) => sellTo(w, f.id, buyer), `Đã bán ${sp.name}: +${o.price} xu.`)}>{o.price} xu</button>
+                        ) : (
+                          <span className="why">{o && 'why' in o ? o.why : ''}</span>
+                        )}
+                      </li>
+                    );
+                  })}
+              </ul>
+            </>
+          )}
         </div>
       )}
 
@@ -642,6 +793,30 @@ export function App() {
                     >
                       {EQUIP[e].price} xu
                     </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+          <h3>Nhân viên <span className="muted">· trả lương mỗi ngày, làm cho mọi bể</span></h3>
+          <ul className="equip">
+            {STAFF_KINDS.map((k) => {
+              const need = staffLevel(k);
+              const have = world.market.staff.includes(k);
+              return (
+                <li key={k}>
+                  <span>
+                    <b>{STAFF[k].name}</b>
+                    <small>
+                      {STAFF[k].desc} · {STAFF[k].wage} xu/ngày
+                    </small>
+                  </span>
+                  {lvl < need ? (
+                    <span className="muted">🔒 Cấp {need}</span>
+                  ) : have ? (
+                    <button onClick={() => actW((w) => fire(w, k), `${STAFF[k].name} đã nghỉ.`)}>Cho nghỉ</button>
+                  ) : (
+                    <button onClick={() => actW((w) => hire(w, k), `Đã thuê ${STAFF[k].name}.`)}>Thuê</button>
                   )}
                 </li>
               );

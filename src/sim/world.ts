@@ -3,6 +3,7 @@
  * simulation (`step`, actions) works on a `GameState` view of one tank; these helpers
  * build that view and write it back.
  */
+import { marketStep, newMarket } from './market';
 import { RULES } from './rules';
 import { capacityUsed, step, type ActionResult } from './sim';
 import { SPECIES } from './species';
@@ -51,7 +52,14 @@ function walletOf(w: World | GameState): Wallet {
 
 /** A world holding just this one tank (new games, old saves). */
 export function worldFrom(s: GameState): World {
-  return { ...walletOf(s), xp: 0, level: 1, tanks: [{ tank: s.tank, fish: s.fish, decor: s.decor }], active: 0 };
+  return {
+    ...walletOf(s),
+    market: newMarket(s.rngSeed),
+    xp: 0,
+    level: 1,
+    tanks: [{ tank: s.tank, fish: s.fish, decor: s.decor }],
+    active: 0,
+  };
 }
 
 export function newWorld(now: number, seed?: number): World {
@@ -109,14 +117,14 @@ export function rewardsBetween(from: number, to: number): Reward[] {
 
 // ---------- time ----------
 
-/** Advance every tank by `minutes`. */
+/** Advance every tank and the fish trade by `minutes`. */
 export function worldStep(w: World, minutes: number): World {
   let out = w;
   for (let i = 0; i < w.tanks.length; i++) {
     const s = step({ ...view(out, i), lastTick: w.lastTick }, minutes);
     out = merge(out, i, s);
   }
-  return { ...out, lastTick: w.lastTick + minutes * MINUTE };
+  return marketStep({ ...out, lastTick: w.lastTick + minutes * MINUTE }, minutes);
 }
 
 /** `advanceTo()` for the whole world: 1-minute steps, at most 72 h of offline time. */

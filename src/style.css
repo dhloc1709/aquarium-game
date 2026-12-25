@@ -151,3 +151,15 @@ small { display: block; font-size: 0.75rem; }
 .panel h3 { margin: 14px 0 4px; font-size: 0.9rem; }
 .badge.sick { background: #e86a5a; color: #fff; }
 .panel .row + .small-note { margin-top: 10px; }
+.buyers { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.buyers button { border-radius: 999px; padding: 5px 12px; font-size: 0.82rem; }
+.buyers button.sel { border-color: var(--accent); background: rgba(95, 214, 207, 0.4); }
+.trend { color: var(--muted); }
+.trend.up { color: #7fe08a; }
+.trend.down { color: #f08a7a; }
+.sell .why { flex: 0 0 auto; color: var(--muted); font-size: 0.78rem; }
+.sell input.ask { width: 76px; background: rgba(0, 0, 0, 0.3); color: var(--text); border: 1px solid var(--glass-line); border-radius: 8px; padding: 6px; font: inherit; font-size: 0.85rem; }
+.contract { display: flex; align-items: center; gap: 12px; }
+.contract img { width: 90px; height: 46px; object-fit: contain; }
+.contract span { flex: 1; }
+.toast { top: 12px; z-index: 6; }
