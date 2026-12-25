@@ -606,13 +606,14 @@ export class Aquarium {
         this.pickTarget(a);
       }
     } else if (dist < 15 || this.t > a.modeUntil) {
-      if (Math.random() < 0.3) {
+      if (Math.random() < (a.sick ? 0.65 : 0.3)) {
         a.mode = 'rest';
         a.modeUntil = this.t + 1.5 + Math.random() * 3;
       } else this.pickTarget(a);
     }
-    // ease in near the target
+    // ease in near the target; sick fish drag themselves along
     speed *= Math.min(1, dist / 60) * 0.8 + 0.2;
+    if (a.sick) speed *= 0.5;
     return { speed, accel };
   }
 

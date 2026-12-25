@@ -1,6 +1,9 @@
 import { FREE_SPECIES, type SpeciesId } from './species';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
+
+/** Equipment that can be installed in a tank (unlocked by level, bought per tank). */
+export type EquipKind = 'loc' | 'suc-khi' | 'cho-an' | 'uv' | 'suoi' | 'led';
 
 export type Stage = 'fry' | 'juvenile' | 'adult';
 
@@ -40,6 +43,8 @@ export interface Fish {
   pearl?: number;
   /** Rare colour mutation, only from breeding. */
   mutation?: Mutation;
+  /** Sick fish don't grow or breed and sell for half until the tank is treated. Fish never die. */
+  sick?: boolean;
 }
 
 export interface Tank {
@@ -54,9 +59,14 @@ export interface Tank {
   /** Nuisance algae on the glass and rocks, 0..100. */
   algae: number;
   lastScrubAt: number;
+  /** Installed equipment; missing = none. */
+  equipment?: EquipKind[];
+  /** Sim timestamp until which medicine keeps new disease out. */
+  medicatedUntil?: number;
 }
 
-export interface GameState {
+/** Everything shared by all tanks: time, wallet, unlocks, RNG. */
+export interface Wallet {
   version: number;
   /** Real-time ms the simulation has been advanced to. */
   lastTick: number;
@@ -66,12 +76,32 @@ export interface GameState {
   unlocked: SpeciesId[];
   /** Feedings left in the food box. */
   food: number;
-  tank: Tank;
-  fish: Fish[];
   /** Seed for the deterministic RNG (tail colours, ids). */
   rngSeed: number;
   nextFishId: number;
+}
+
+/** One tank's contents. */
+export interface TankRoom {
+  tank: Tank;
+  fish: Fish[];
   decor: Decor[];
+}
+
+/**
+ * One tank plus the shared wallet: what the simulation functions and the scene work on.
+ * The save itself is a `World` holding several tanks.
+ */
+export interface GameState extends Wallet, TankRoom {}
+
+/** The saved game: shared wallet, experience and up to 8 tanks. */
+export interface World extends Wallet {
+  xp: number;
+  /** Last level whose rewards were handed out. */
+  level: number;
+  tanks: TankRoom[];
+  /** Index of the tank on screen. */
+  active: number;
 }
 
 export function newGame(now: number, seed = Math.floor(Math.random() * 2 ** 31)): GameState {

@@ -133,3 +133,21 @@ small { display: block; font-size: 0.75rem; }
 .warn-text { color: var(--low); }
 .error-screen { max-width: 640px; margin: 10vh auto; padding: 24px; color: var(--text); }
 .error-screen pre { white-space: pre-wrap; background: rgba(0, 0, 0, 0.35); padding: 12px; border-radius: 8px; color: #ffb4a0; }
+.hud-top .chip.level { gap: 8px; }
+.xp { width: 70px; height: 5px; background: rgba(0, 0, 0, 0.35); border-radius: 3px; overflow: hidden; }
+.xp > div { height: 100%; background: #f2c94c; }
+.tabs { position: absolute; top: 50px; left: 12px; display: flex; gap: 6px; flex-wrap: wrap; max-width: calc(100% - 80px); }
+.tabs button { border-radius: 999px; padding: 4px 11px; font-size: 0.8rem; background: var(--glass); backdrop-filter: blur(6px); }
+.tabs button.sel { border-color: var(--accent); background: rgba(95, 214, 207, 0.4); }
+.tabs .sick-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #e86a5a; margin-left: 5px; vertical-align: middle; }
+.sickb { font-size: 0.7rem; padding: 1px 6px; border-radius: 999px; margin-left: 4px; background: rgba(232, 106, 90, 0.3); color: #ffc0b5; font-weight: 600; }
+.equip { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.equip li { display: flex; align-items: center; gap: 10px; }
+.equip li span { flex: 1; }
+.equip .done { color: var(--accent); font-size: 0.85rem; }
+.road { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 3px; font-size: 0.82rem; }
+.road b { display: inline-block; min-width: 52px; color: #f2c94c; }
+.sell select { background: rgba(0, 0, 0, 0.3); color: var(--text); border: 1px solid var(--glass-line); border-radius: 8px; padding: 6px; font: inherit; font-size: 0.8rem; }
+.panel h3 { margin: 14px 0 4px; font-size: 0.9rem; }
+.badge.sick { background: #e86a5a; color: #fff; }
+.panel .row + .small-note { margin-top: 10px; }

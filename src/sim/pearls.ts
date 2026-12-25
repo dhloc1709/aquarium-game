@@ -1,5 +1,6 @@
 /** Pearl mussels: they filter the water and slowly grow a pearl the player can harvest. */
 import { gradeOf } from './breeding';
+import { hasEquip, LED_PEARL } from './equipment';
 import { rand, stageOf, type ActionResult } from './sim';
 import { SPECIES } from './species';
 import type { Fish, GameState, Grade } from './state';
@@ -31,10 +32,11 @@ function addProgress(p: number, d: number) {
 /** Grow pearls in adult mussels while the water is clean. */
 export function growPearls(state: GameState, minutes: number): GameState {
   if (state.tank.cleanliness < PEARL_CLEAN_MIN || !state.fish.some(isMussel)) return state;
+  const rate = (minutes / PEARL_MINUTES) * (hasEquip(state.tank, 'led') ? LED_PEARL : 1);
   return {
     ...state,
     fish: state.fish.map((f) =>
-      isMussel(f) && stageOf(f) === 'adult' ? { ...f, pearl: addProgress(f.pearl ?? 0, minutes / PEARL_MINUTES) } : f,
+      isMussel(f) && stageOf(f) === 'adult' ? { ...f, pearl: addProgress(f.pearl ?? 0, rate) } : f,
     ),
   };
 }

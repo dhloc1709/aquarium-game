@@ -152,6 +152,9 @@ export class FishActor {
   ty: number;
   modeUntil = 0;
   fullness = 100;
+  /** Sick fish look pale and dull and swim sluggishly. */
+  sick = false;
+  private sickLook: ColorMatrixFilter | null = null;
   scale = 0.1;
   growth = 0;
 
@@ -276,6 +279,13 @@ export class FishActor {
 
   sync(f: Fish) {
     this.fullness = f.fullness;
+    if (!!f.sick !== this.sick) {
+      this.sick = !!f.sick;
+      if (this.sick) {
+        this.sickLook ??= sickFilter();
+        this.root.filters = [this.sickLook];
+      } else this.root.filters = null;
+    }
     this.growth = f.growth;
     this.scale = (sizeCm(f) * PX_PER_CM * (this.kit.look.lengthFactor ?? 1)) / TEX_W;
   }
@@ -536,4 +546,13 @@ export class FishActor {
   destroy() {
     this.root.destroy({ children: true });
   }
+}
+
+/** Washed-out, greyish-green colours for a sick fish. */
+function sickFilter(): ColorMatrixFilter {
+  const f = new ColorMatrixFilter();
+  f.saturate(-0.55, false);
+  f.brightness(0.88, true);
+  f.tint(0xd8e6cf, true);
+  return f;
 }

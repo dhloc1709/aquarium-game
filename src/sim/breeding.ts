@@ -2,6 +2,8 @@
  * Breeding, grades and species unlocks. Pure functions; randomness comes from `state.rngSeed`
  * so offline catch-up is deterministic.
  */
+import { SICK_PRICE } from './disease';
+import { hasEquip, HEATER_BREED } from './equipment';
 import { capacityUsed, rand, stageOf, type ActionResult } from './sim';
 import { SPECIES, TAIL_COLOURS, type SpeciesId } from './species';
 import type { Fish, GameState, Grade, Mutation, Stage } from './state';
@@ -43,9 +45,9 @@ export const GRADE_ODDS: Record<Grade, [number, number, number]> = {
 
 export const gradeOf = (f: Fish): Grade => f.grade ?? 0;
 
-/** Price at the fish's current stage. */
+/** Price at the fish's current stage (half while sick). */
 export function sellPrice(f: Fish): number {
-  return Math.round(adultPrice(f) * STAGE_PRICE[stageOf(f)]);
+  return Math.round(adultPrice(f) * STAGE_PRICE[stageOf(f)] * (f.sick ? SICK_PRICE : 1));
 }
 
 /** Price once the fish is grown. */
@@ -74,7 +76,7 @@ export function rollGrade(best: Grade, r: number): Grade {
 }
 
 function canBreed(f: Fish) {
-  return stageOf(f) === 'adult' && f.fullness >= BREED_FULLNESS_MIN;
+  return !f.sick && stageOf(f) === 'adult' && f.fullness >= BREED_FULLNESS_MIN;
 }
 
 /**
@@ -85,7 +87,7 @@ function canBreed(f: Fish) {
 export function breed(state: GameState, minutes: number): GameState {
   if (state.tank.cleanliness < BREED_CLEAN_MIN) return state;
   let s = state;
-  const p = Math.min(1, minutes / BREED_MEAN_MINUTES);
+  const p = Math.min(1, (minutes / BREED_MEAN_MINUTES) * (hasEquip(state.tank, 'suoi') ? HEATER_BREED : 1));
   for (const id of Object.keys(SPECIES) as SpeciesId[]) {
     const sp = SPECIES[id];
     // mutants pair up first, then higher grades

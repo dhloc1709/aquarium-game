@@ -13,6 +13,7 @@ import {
 } from './breeding';
 import { COINS_PER_FULLNESS, eatPellet } from './feeding';
 import { importSave } from './save';
+import { view, worldFrom } from './world';
 import { advanceTo, buyFish, feed, sellFish } from './sim';
 import { FREE_SPECIES, SPECIES } from './species';
 import { newGame, type Fish, type GameState } from './state';
@@ -159,8 +160,8 @@ describe('mutations', () => {
 
   it('saves round-trip the mutation and reject unknown ones', () => {
     const s = { ...adults('den-lam', 1), fish: [albino] };
-    expect(importSave(JSON.stringify(s)).fish[0].mutation).toBe('bach-tang');
-    expect(() => importSave(JSON.stringify({ ...s, fish: [{ ...albino, mutation: 'rainbow' }] }))).toThrow();
+    expect(importSave(JSON.stringify(worldFrom(s))).tanks[0].fish[0].mutation).toBe('bach-tang');
+    expect(() => importSave(JSON.stringify(worldFrom({ ...s, fish: [{ ...albino, mutation: 'rainbow' as never }] })))).toThrow();
   });
 });
 
@@ -199,11 +200,14 @@ describe('save v1 → latest', () => {
       rngSeed: 1,
       nextFishId: 2,
     };
-    const s = importSave(JSON.stringify(v1));
-    expect(s.version).toBe(3); // v1 -> v2 -> v3
+    const w = importSave(JSON.stringify(v1));
+    const s = view(w);
+    expect(w.version).toBe(4); // v1 -> v2 -> v3 -> v4
+    expect(w.tanks).toHaveLength(1);
+    expect(w.level).toBe(1);
+    expect(w.xp).toBe(0);
     expect(s.tank.algae).toBe(0);
     expect(s.decor).toEqual([]);
-    expect('level' in s).toBe(false);
     expect(s.coinDust).toBe(0);
     expect(s.unlocked).toContain('mat-trang');
     expect(s.unlocked).toContain('den-lam');

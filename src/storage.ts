@@ -1,5 +1,5 @@
 import { importSave } from './sim/save';
-import type { GameState } from './sim/state';
+import type { World } from './sim/state';
 
 const DB = 'aquarium-game';
 const STORE = 'saves';
@@ -14,7 +14,7 @@ function open(): Promise<IDBDatabase> {
   });
 }
 
-export async function loadGame(): Promise<GameState | null> {
+export async function loadGame(): Promise<World | null> {
   const db = await open();
   const raw = await new Promise<unknown>((resolve, reject) => {
     const req = db.transaction(STORE).objectStore(STORE).get(KEY);
@@ -26,7 +26,7 @@ export async function loadGame(): Promise<GameState | null> {
   return importSave(raw);
 }
 
-export async function saveGame(state: GameState): Promise<void> {
+export async function saveGame(state: World): Promise<void> {
   const db = await open();
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE, 'readwrite');

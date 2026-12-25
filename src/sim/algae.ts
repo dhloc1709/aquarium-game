@@ -2,6 +2,7 @@
  * Nuisance algae (grows on the glass and rocks, grazed by snails) and decorative moss
  * (bought, grows, can be trimmed for coins). Pure functions.
  */
+import { hasEquip, LED_MOSS, UV_ALGAE } from './equipment';
 import { stageOf, type ActionResult } from './sim';
 import { SPECIES, type SpeciesId } from './species';
 import type { DecorKind, GameState } from './state';
@@ -55,7 +56,8 @@ export function growAlgaeAndMoss(state: GameState, minutes: number): GameState {
   const h = minutes / 60;
   const clean = state.tank.cleanliness;
   const dirty = clean < ALGAE_CLEAN_THRESHOLD ? (ALGAE_CLEAN_THRESHOLD - clean) / ALGAE_CLEAN_THRESHOLD : 0;
-  let algae = state.tank.algae + (ALGAE_BASE_PER_HOUR + ALGAE_DIRTY_PER_HOUR * dirty) * h;
+  const uv = hasEquip(state.tank, 'uv') ? UV_ALGAE : 1;
+  let algae = state.tank.algae + (ALGAE_BASE_PER_HOUR + ALGAE_DIRTY_PER_HOUR * dirty) * h * uv;
 
   // grazers share what there is
   let fish = state.fish;
@@ -73,8 +75,9 @@ export function growAlgaeAndMoss(state: GameState, minutes: number): GameState {
     );
   }
 
+  const light = hasEquip(state.tank, 'led') ? LED_MOSS : 1;
   const decor = state.decor.map((d) =>
-    clean >= MOSS_CLEAN_MIN ? { ...d, growth: Math.min(1, d.growth + minutes / DECOR[d.kind].growMinutes) } : d,
+    clean >= MOSS_CLEAN_MIN ? { ...d, growth: Math.min(1, d.growth + (minutes * light) / DECOR[d.kind].growMinutes) } : d,
   );
   const filter = MOSS_FILTER_PER_HOUR * decor.filter((d) => d.growth >= 1).length * h;
   return {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RULES } from './rules';
 import { exportSave, importSave } from './save';
+import { worldFrom } from './world';
 import {
   advanceTo,
   buyFish,
@@ -238,7 +239,7 @@ describe('health', () => {
 
 describe('save file', () => {
   it('round-trips through JSON with a version field', () => {
-    const s = withFish('duoi-lua', 2);
+    const s = worldFrom(withFish('duoi-lua', 2));
     const json = exportSave(s);
     expect(JSON.parse(json).version).toBe(SAVE_VERSION);
     expect(importSave(json)).toEqual(s);

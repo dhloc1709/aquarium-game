@@ -1,6 +1,8 @@
 import { breed, sellPrice } from './breeding';
 import { growPearls, MUSSEL_FILTER_PER_HOUR } from './pearls';
 import { ALGAE_GROWTH_FACTOR, ALGAE_SLOW_AT, growAlgaeAndMoss, WATER_CHANGE_ALGAE } from './algae';
+import { spreadDisease } from './disease';
+import { AIR_HEALTH, AUTO_FEED_BELOW, FILTER_DIRT, hasEquip, HEATER_GROWTH } from './equipment';
 import { RULES } from './rules';
 import { SPECIES, TAIL_COLOURS, type SpeciesId } from './species';
 import type { Fish, GameState, Stage } from './state';
@@ -27,10 +29,10 @@ export function capacityUsed(state: GameState): number {
   return state.fish.reduce((sum, f) => sum + SPECIES[f.species].capacity, 0);
 }
 
-/** 1 = full speed, 0 = stopped. */
-export function growthFactor(fish: Fish, cleanliness: number, algae = 0): number {
-  if (fish.fullness <= RULES.growFullnessMin) return 0;
-  const algaeFactor = algae > ALGAE_SLOW_AT ? ALGAE_GROWTH_FACTOR : 1;
+/** 1 = full speed, 0 = stopped. Sick fish don't grow. */
+export function growthFactor(fish: Fish, cleanliness: number, algae = 0, heater = false): number {
+  if (fish.sick || fish.fullness <= RULES.growFullnessMin) return 0;
+  const algaeFactor = (algae > ALGAE_SLOW_AT ? ALGAE_GROWTH_FACTOR : 1) * (heater ? HEATER_GROWTH : 1);
   if (cleanliness < RULES.growCleanMin) return RULES.dirtyGrowthFactor * algaeFactor;
   return algaeFactor;
 }
@@ -46,20 +48,22 @@ export function step(state: GameState, minutes: number): GameState {
   const h = minutes / 60;
   const tank = state.tank;
 
+  const heater = hasEquip(tank, 'suoi');
+  const air = hasEquip(tank, 'suc-khi');
   const counts = new Map<SpeciesId, number>();
   for (const f of state.fish) counts.set(f.species, (counts.get(f.species) ?? 0) + 1);
 
   // Fish react to the conditions at the start of the step.
   const fish = state.fish.map((f): Fish => {
     const sp = SPECIES[f.species];
-    const gf = growthFactor(f, tank.cleanliness, tank.algae);
+    const gf = growthFactor(f, tank.cleanliness, tank.algae, heater);
     const growth = Math.min(1, f.growth + (gf * minutes) / sp.growMinutes);
 
-    const good = f.fullness > RULES.growFullnessMin && tank.cleanliness >= RULES.growCleanMin;
+    const good = !f.sick && f.fullness > RULES.growFullnessMin && tank.cleanliness >= RULES.growCleanMin;
     let dHealth: number;
     if (good) {
       const school = sp.schooling && (counts.get(f.species) ?? 0) >= RULES.schoolingMinGroup;
-      dHealth = RULES.healthRisePerHour * (school ? RULES.schoolingBonus : 1) * h;
+      dHealth = RULES.healthRisePerHour * (school ? RULES.schoolingBonus : 1) * (air ? AIR_HEALTH : 1) * h;
     } else {
       dHealth = -RULES.healthDropPerHour * h;
     }
@@ -79,7 +83,8 @@ export function step(state: GameState, minutes: number): GameState {
       RULES.cleanDropPerCapacityPerHour * capacityUsed(state) +
       RULES.cleanDropPerLeftoverPerHour * tank.leftoverFood -
       MUSSEL_FILTER_PER_HOUR * state.fish.filter((f) => SPECIES[f.species].kind === 'mussel' && stageOf(f) === 'adult').length) *
-    h;
+    h *
+    (hasEquip(tank, 'loc') ? FILTER_DIRT : 1);
 
   const next: GameState = {
     ...state,
@@ -91,7 +96,18 @@ export function step(state: GameState, minutes: number): GameState {
     },
     lastTick: state.lastTick + minutes * MINUTE,
   };
-  return growAlgaeAndMoss(growPearls(breed(next, minutes), minutes), minutes);
+  return autoFeed(spreadDisease(growAlgaeAndMoss(growPearls(breed(next, minutes), minutes), minutes), minutes));
+}
+
+/** The auto feeder serves one feeding from the box when the fish are getting hungry. */
+function autoFeed(state: GameState): GameState {
+  if (!hasEquip(state.tank, 'cho-an') || state.food <= 0) return state;
+  const eaters = state.fish.filter((f) => SPECIES[f.species].kind !== 'mussel');
+  if (!eaters.length) return state;
+  const avg = eaters.reduce((s, f) => s + f.fullness, 0) / eaters.length;
+  if (avg >= AUTO_FEED_BELOW) return state;
+  const r = feed(state);
+  return r.state;
 }
 
 /**

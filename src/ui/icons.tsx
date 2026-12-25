@@ -43,3 +43,11 @@ export const CoinIcon = () => (
     <circle cx="12" cy="12" r="5.5" fill="none" stroke="#b8860b" strokeWidth="1.2" />
   </svg>
 );
+
+export const TankIcon = () => (
+  <svg viewBox="0 0 24 24" width="22" height="22" {...P}>
+    <rect x="3.5" y="6" width="17" height="13" rx="1.5" />
+    <path d="M3.5 9.5c2 1 4 1 6 0s4-1 6 0 3.5 1 5 0" />
+    <path d="M9 15.5c1-1.2 2.6-1.2 3.6 0-1 1.2-2.6 1.2-3.6 0zM12.6 15.5l1.6-1v2z" />
+  </svg>
+);

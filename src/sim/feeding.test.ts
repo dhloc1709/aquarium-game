@@ -4,6 +4,7 @@ import { RULES } from './rules';
 import { advanceTo, buyFish, capacityUsed, feed } from './sim';
 import { SPECIES } from './species';
 import { STARTER_FISH, starterGame } from './starter';
+import { view } from './world';
 import { newGame, type GameState } from './state';
 
 const T0 = Date.UTC(2026, 0, 1, 8, 0);
@@ -92,7 +93,7 @@ describe('species', () => {
 
 describe('starter game', () => {
   it('is newGame() plus free fish', () => {
-    const s = starterGame(T0, 3);
+    const s = view(starterGame(T0, 3));
     const n = newGame(T0, 3);
     expect(s.coins).toBe(n.coins);
     expect(s.food).toBe(n.food);

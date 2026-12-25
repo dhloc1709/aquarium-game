@@ -1,14 +1,17 @@
+import { EQUIP_KINDS } from './equipment';
+import { MAX_TANKS } from './levels';
 import { FREE_SPECIES, SPECIES } from './species';
-import { SAVE_VERSION, type GameState } from './state';
+import { SAVE_VERSION, type World } from './state';
 
-export function exportSave(state: GameState): string {
-  return JSON.stringify({ ...state, version: SAVE_VERSION }, null, 2);
+export function exportSave(world: World): string {
+  return JSON.stringify({ ...world, version: SAVE_VERSION }, null, 2);
 }
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const MUTATIONS = ['bach-tang', 'vang-kim', 'den-huyen', 'lam-ngoc'];
 
 /** Parse and validate a save file. Throws with a readable message on bad input. */
-export function importSave(json: string): GameState {
+export function importSave(json: string): World {
   let data: unknown;
   try {
     data = JSON.parse(json);
@@ -17,16 +20,32 @@ export function importSave(json: string): GameState {
   }
   const d = migrate(data as Record<string, unknown>);
 
-  const t = d.tank as Record<string, unknown> | undefined;
   if (
     !isNum(d.lastTick) ||
     !isNum(d.coins) ||
     !isNum(d.coinDust) ||
+    !isNum(d.xp) ||
+    !isNum(d.level) ||
     !Array.isArray(d.unlocked) ||
     !(d.unlocked as unknown[]).every((u) => typeof u === 'string' && u in SPECIES) ||
     !isNum(d.food) ||
     !isNum(d.rngSeed) ||
     !isNum(d.nextFishId) ||
+    !Array.isArray(d.tanks) ||
+    d.tanks.length < 1 ||
+    d.tanks.length > MAX_TANKS ||
+    !isNum(d.active) ||
+    !d.tanks[d.active as number]
+  ) {
+    throw new Error('Save thiếu trường hoặc sai kiểu.');
+  }
+  for (const room of d.tanks as Record<string, unknown>[]) checkRoom(room);
+  return d as unknown as World;
+}
+
+function checkRoom(room: Record<string, unknown>) {
+  const t = room?.tank as Record<string, unknown> | undefined;
+  if (
     !t ||
     !isNum(t.litres) ||
     !isNum(t.capacity) ||
@@ -35,15 +54,18 @@ export function importSave(json: string): GameState {
     !isNum(t.lastVacuumAt) ||
     !isNum(t.algae) ||
     !isNum(t.lastScrubAt) ||
-    !Array.isArray(d.decor) ||
-    !(d.decor as Record<string, unknown>[]).every(
+    (t.medicatedUntil !== undefined && !isNum(t.medicatedUntil)) ||
+    (t.equipment !== undefined &&
+      !(Array.isArray(t.equipment) && t.equipment.every((e) => EQUIP_KINDS.includes(e)))) ||
+    !Array.isArray(room.decor) ||
+    !(room.decor as Record<string, unknown>[]).every(
       (x) => typeof x.id === 'string' && (x.kind === 'reu-java' || x.kind === 'reu-minifiss') && isNum(x.slot) && isNum(x.growth),
     ) ||
-    !Array.isArray(d.fish)
+    !Array.isArray(room.fish)
   ) {
     throw new Error('Save thiếu trường hoặc sai kiểu.');
   }
-  for (const f of d.fish as Record<string, unknown>[]) {
+  for (const f of room.fish as Record<string, unknown>[]) {
     if (
       typeof f.id !== 'string' ||
       typeof f.species !== 'string' ||
@@ -54,12 +76,12 @@ export function importSave(json: string): GameState {
       !isNum(f.bornAt) ||
       (f.grade !== undefined && f.grade !== 0 && f.grade !== 1 && f.grade !== 2) ||
       (f.pearl !== undefined && !isNum(f.pearl)) ||
-      (f.mutation !== undefined && !['bach-tang', 'vang-kim', 'den-huyen', 'lam-ngoc'].includes(f.mutation as string))
+      (f.sick !== undefined && typeof f.sick !== 'boolean') ||
+      (f.mutation !== undefined && !MUTATIONS.includes(f.mutation as string))
     ) {
       throw new Error('Dữ liệu cá không hợp lệ.');
     }
   }
-  return d as unknown as GameState;
 }
 
 /** Upgrade older save versions step by step. */
@@ -83,6 +105,11 @@ function migrate(d: Record<string, unknown>): Record<string, unknown> {
     // v3: algae on the glass and decorative moss
     const tank = (d.tank ?? {}) as Record<string, unknown>;
     d = { ...d, version: 3, decor: [], tank: { ...tank, algae: 0, lastScrubAt: 0 } };
+  }
+  if (d.version === 3) {
+    // v4: several tanks, experience and levels (species bought earlier stay unlocked)
+    const { tank, fish, decor, ...rest } = d;
+    d = { ...rest, version: 4, xp: 0, level: 1, tanks: [{ tank, fish, decor }], active: 0 };
   }
   return d;
 }
