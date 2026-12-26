@@ -75,6 +75,19 @@ export function rollGrade(best: Grade, r: number): Grade {
   return r < p0 ? 0 : r < p0 + p1 ? 1 : 2;
 }
 
+/** Why this fish can't spawn right now, or null when it is ready (a pair spawns every ~1.5 h on average). */
+export function breedBlocker(state: GameState, f: Fish): string | null {
+  const sp = SPECIES[f.species];
+  if (stageOf(f) !== 'adult') return 'chưa trưởng thành';
+  if (f.sick) return 'đang bệnh';
+  if (f.fullness < BREED_FULLNESS_MIN) return `cần no ≥ ${BREED_FULLNESS_MIN}`;
+  if (state.tank.cleanliness < BREED_CLEAN_MIN) return `nước cần sạch ≥ ${BREED_CLEAN_MIN}`;
+  if (capacityUsed(state) + sp.capacity > state.tank.capacity) return 'bể đã đầy';
+  const partners = state.fish.filter((x) => x.id !== f.id && x.species === f.species && canBreed(x)).length;
+  if (partners === 0) return 'chưa có bạn cùng loài đủ điều kiện';
+  return null;
+}
+
 function canBreed(f: Fish) {
   return !f.sick && stageOf(f) === 'adult' && f.fullness >= BREED_FULLNESS_MIN;
 }

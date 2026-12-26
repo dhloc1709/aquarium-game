@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { decorThumbnail, thumbnail } from './scene/thumbs';
 import { MUTATION_CSS } from './scene/mutationLook';
-import { adultPrice, GRADE_NAME, gradeOf, MUTATION_NAME, MUTATIONS, sellPrice } from './sim/breeding';
+import { adultPrice, breedBlocker, GRADE_NAME, gradeOf, MUTATION_NAME, MUTATIONS, sellPrice } from './sim/breeding';
 import { MEDICINE_PRICE, treatTank } from './sim/disease';
 import { buyEquip, EQUIP, EQUIP_KINDS, hasEquip } from './sim/equipment';
 import { eatPellet, peckLeftover, pinchFor, settlePellet, sprinkle } from './sim/feeding';
@@ -507,6 +507,11 @@ export function App() {
               <div className="fill algae" style={{ width: `${state.tank.algae}%` }} />
             </div>
           </label>
+          {used >= state.tank.capacity && (
+            <p className="warn-text small-note">
+              Bể đã đầy ({used}/{state.tank.capacity} chỗ): cá sẽ không đẻ thêm. Bán bớt, chuyển sang bể khác hoặc nâng bể.
+            </p>
+          )}
           {state.tank.leftoverFood > 0.01 && <p className="muted">Thức ăn thừa dưới đáy: {state.tank.leftoverFood.toFixed(2)} phần</p>}
           <div className="row">
             <button onClick={() => act(waterChange, 'Đã thay 30% nước.', XP_CARE)}>Thay 30% nước · {RULES.waterChangeCost} xu</button>
@@ -537,6 +542,7 @@ export function App() {
         <div className="panel wide">
           <h2>
             Cửa hàng <span className="muted">· {tankName(world.active)} · sức chứa {used}/{state.tank.capacity}</span>
+            {used >= state.tank.capacity && <span className="warn-text"> · bể đầy, cá không đẻ được</span>}
           </h2>
           <div className="shop">
             <button className="card" onClick={() => act(buyFood, 'Đã mua thức ăn.')}>
@@ -919,6 +925,11 @@ export function App() {
               No {hovered.fullness.toFixed(0)}
               <Bar value={hovered.fullness} warn={RULES.growFullnessMin + 1} />
             </label>
+          )}
+          {!preview && (
+            <small className={breedBlocker(state, hovered) ? '' : 'ok-text'}>
+              {breedBlocker(state, hovered) ? `Chưa đẻ: ${breedBlocker(state, hovered)}` : 'Sẵn sàng đẻ con'}
+            </small>
           )}
           <small>
             Bán ngay: {sellPrice(hovered)} xu

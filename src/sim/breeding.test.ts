@@ -3,6 +3,7 @@ import {
   adultPrice,
   BREED_MEAN_MINUTES,
   breed,
+  breedBlocker,
   GRADE_ODDS,
   MUTATION_CHANCE,
   MUTATIONS,
@@ -213,5 +214,19 @@ describe('save v1 → latest', () => {
     expect(s.unlocked).toContain('mat-trang');
     expect(s.unlocked).toContain('den-lam');
     expect(s.fish).toHaveLength(1);
+  });
+});
+
+describe('why no fry', () => {
+  it('names the reason a fish is not spawning', () => {
+    const pair = adults('den-lam', 2);
+    expect(breedBlocker(pair, pair.fish[0])).toBeNull();
+    const lone = adults('den-lam', 1);
+    expect(breedBlocker(lone, lone.fish[0])).toMatch(/bạn cùng loài/);
+    expect(breedBlocker(pair, { ...pair.fish[0], growth: 0.4 })).toMatch(/trưởng thành/);
+    expect(breedBlocker(pair, { ...pair.fish[0], sick: true })).toMatch(/bệnh/);
+    expect(breedBlocker(pair, { ...pair.fish[0], fullness: 20 })).toMatch(/no/);
+    expect(breedBlocker({ ...pair, tank: { ...pair.tank, cleanliness: 50 } }, pair.fish[0])).toMatch(/sạch/);
+    expect(breedBlocker({ ...pair, tank: { ...pair.tank, capacity: 2 } }, pair.fish[0])).toMatch(/đầy/);
   });
 });
